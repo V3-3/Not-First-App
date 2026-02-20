@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market Radar Dashboard</title>
+  <script src="https://unpkg.com/lightweight-charts@5.0.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --bg2: #101a2e;
+      --panel: #121d34;
+      --panelBorder: #263555;
+      --text: #e6edf9;
+      --muted: #a8b4cf;
+      --accent: #53d6a4;
+      --danger: #ff6f86;
+      --warning: #ffd166;
+      --flat: #7b8bad;
+      --tileFlat: #2a385a;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+    .light {
+      --bg: #f4f7fd;
+      --bg2: #e9eef9;
+      --panel: #ffffff;
+      --panelBorder: #d6deef;
+      --text: #0f1b33;
+      --muted: #5c6e92;
+      --accent: #0f996d;
+      --danger: #c73c55;
+      --warning: #9b6b00;
+      --flat: #7383a8;
+      --tileFlat: #d7e0f2;
+      --shadow: 0 8px 20px rgba(40, 62, 98, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #20345f55 0%, transparent 60%),
+        radial-gradient(900px 500px at 95% -20%, #206b5f33 0%, transparent 60%),
+        linear-gradient(140deg, var(--bg), var(--bg2));
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 1800px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+      min-height: 100vh;
+      grid-template-rows: auto 1fr;
+    }
+    .header {
+      background: color-mix(in srgb, var(--panel) 86%, transparent);
+      border: 1px solid var(--panelBorder);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .title h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    .title p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button, select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--panelBorder);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover, select:hover { border-color: color-mix(in srgb, var(--panelBorder) 50%, var(--accent)); }
+    .layout {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1.1fr 1.7fr 1.4fr;
+      min-height: 0;
+    }
+    .panel {
+      background: color-mix(in srgb, var(--panel) 90%, transparent);
+      border: 1px solid var(--panelBorder);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .panelHead {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panelBorder);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panelHead h2 {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .muted { color: var(--muted); font-size: 11px; }
+
+    .heatmapGrid {
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow: auto;
+    }
+    .compact .heatmapGrid { gap: 6px; padding: 8px; }
+    .tile {
+      border: 1px solid var(--panelBorder);
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+      min-height: 90px;
+      display: grid;
+      gap: 6px;
+      align-content: space-between;
+    }
+    .tile:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 35%, var(--panelBorder)); }
+    .tile.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sym { font-weight: 700; font-size: 13px; }
+    .badge {
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 10px;
+      letter-spacing: .04em;
+      border: 1px solid transparent;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .bBull { color: #d9ffef; background: #0f6b4a66; border-color: #2fc28c88; }
+    .bBear { color: #ffe2e8; background: #7a223466; border-color: #d8516f88; }
+    .bNeutral { color: #e3ebff; background: #2f477466; border-color: #6f89bd88; }
+
+    .spark {
+      height: 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, #fff 8%, transparent);
+      overflow: hidden;
+    }
+    .spark > i {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, #fff 40%, transparent);
+      opacity: .25;
+      transform: skewX(-24deg);
+      animation: shimmer 1.8s linear infinite;
+    }
+    @keyframes shimmer { from { transform: translateX(-120%) skewX(-24deg); } to { transform: translateX(220%) skewX(-24deg); } }
+
+    .chartWrap { position: relative; flex: 1; min-height: 420px; }
+    #chart { width: 100%; height: 100%; }
+    .overlayMsg {
+      position: absolute; inset: 0;
+      display: grid; place-items: center;
+      font-size: 12px; color: var(--muted);
+      pointer-events: none;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .newsControls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .newsBody { overflow: auto; padding: 10px; display: grid; gap: 10px; }
+    .sentimentBox {
+      border: 1px solid var(--panelBorder);
+      border-radius: 10px;
+      padding: 10px;
+      background: color-mix(in srgb, var(--panel) 75%, transparent);
+    }
+    .feedTitle { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .newsItem {
+      display: grid;
+      gap: 6px;
+      border: 1px solid var(--panelBorder);
+      border-radius: 10px;
+      padding: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .newsItem:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--panelBorder)); }
+    .newsMeta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
+    .newsH { font-size: 13px; line-height: 1.35; }
+    .newsSnip { font-size: 12px; color: var(--muted); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      font-size: 10px;
+      border-radius: 999px;
+      border: 1px solid var(--panelBorder);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+
+    .statusBar {
+      border-top: 1px solid var(--panelBorder);
+      padding: 8px 12px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hidden { display: none !important; }
+
+    @media (max-width: 1280px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+      .chartWrap { min-height: 360px; }
+      .heatmapGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .heatmapGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chartWrap { min-height: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="header">
+      <div class="title">
+        <h1>Market Radar Dashboard</h1>
+        <p>Information only - not financial advice.</p>
+      </div>
+      <div class="controls">
+        <button id="toggleTheme">Theme</button>
+        <button id="toggleDensity">Density: Comfortable</button>
+        <button id="toggleGoogl">GOOGL: Off</button>
+        <button id="toggleLeft">Heatmap</button>
+        <button id="toggleCenter">Chart</button>
+        <button id="toggleRight">News</button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <article class="panel" id="leftPanel">
+        <div class="panelHead">
+          <h2>Heatmap</h2>
+          <span class="muted" id="quotesStatus">Refresh 60s</span>
+        </div>
+        <div class="heatmapGrid" id="heatmap"></div>
+        <div class="statusBar">
+          <span id="quotesUpdated">Quotes: -</span>
+          <span id="selectedInfo">Selected: -</span>
+        </div>
+      </article>
+
+      <article class="panel" id="centerPanel">
+        <div class="panelHead">
+          <div>
+            <h2>Chart</h2>
+            <div class="muted" id="chartSymbolLine">Symbol: -</div>
+          </div>
+          <div class="controls">
+            <button class="tf" data-tf="15m">15m</button>
+            <button class="tf" data-tf="1h">1h</button>
+            <button class="tf" data-tf="4h">4h</button>
+            <button class="tf" data-tf="1d">1d</button>
+          </div>
+        </div>
+        <div class="chartWrap">
+          <div id="chart"></div>
+          <div class="overlayMsg hidden" id="chartMsg"></div>
+        </div>
+        <div class="statusBar">
+          <span id="candlesUpdated">Candles: -</span>
+          <span id="candlesStatus">Provider: -</span>
+        </div>
+      </article>
+
+      <article class="panel" id="rightPanel">
+        <div class="panelHead">
+          <div>
+            <h2>News + Sentiment</h2>
+            <div class="muted" id="newsSymbolLine">Symbol: -</div>
+          </div>
+          <div class="newsControls">
+            <select id="newsFilter">
+              <option>All news</option>
+              <option>High impact only</option>
+              <option>Bullish only</option>
+              <option>Bearish only</option>
+              <option>Neutral only</option>
+            </select>
+          </div>
+        </div>
+        <div class="newsBody" id="newsBody"></div>
+        <div class="statusBar">
+          <span id="newsUpdated">News: -</span>
+          <span id="sentimentUpdated">Sentiment: -</span>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const CONFIG = {
+      // Set this to your deployed backend (Next.js /api routes)
+      // Example: "https://your-app.vercel.app"
+      apiBase: "",
+      includeGoogl: false,
+      watchlist: [
+        "SPY", "QQQ", "IWM",
+        "META", "TSLA", "AMZN", "NVDA", "GOOG", "AAPL", "MSFT",
+        "BE", "LMT", "RTX", "CVX", "SLB", "ORCL", "PLTR"
+      ],
+      etfSymbols: new Set(["SPY", "QQQ", "IWM"]),
+      quotesRefreshMs: 60_000,
+      newsRefreshMs: 180_000,
+      candleLookbackDays: { "15m": 7, "1h": 14, "4h": 60, "1d": 365 },
+      candleResolution: { "15m": "15", "1h": "60", "4h": "240", "1d": "D" }
+    };
+
+    const state = {
+      symbols: [],
+      selected: "",
+      timeframe: "1h",
+      density: "comfortable",
+      dark: true,
+      show: { left: true, center: true, right: true },
+      quotes: {},
+      quoteError: "",
+      newsGlobal: [],
+      newsSymbol: [],
+      newsError: "",
+      sentiment: null,
+      sentimentError: "",
+      lastUpdated: { quotes: 0, news: 0, sentiment: 0, candles: 0 },
+      chart: null,
+      series: null,
+      chartError: "",
+      newsFilter: "All news"
+    };
+
+    const el = {
+      app: document.getElementById("app"),
+      heatmap: document.getElementById("heatmap"),
+      quotesStatus: document.getElementById("quotesStatus"),
+      quotesUpdated: document.getElementById("quotesUpdated"),
+      selectedInfo: document.getElementById("selectedInfo"),
+      chartSymbolLine: document.getElementById("chartSymbolLine"),
+      chartMsg: document.getElementById("chartMsg"),
+      candlesUpdated: document.getElementById("candlesUpdated"),
+      candlesStatus: document.getElementById("candlesStatus"),
+      newsBody: document.getElementById("newsBody"),
+      newsSymbolLine: document.getElementById("newsSymbolLine"),
+      newsUpdated: document.getElementById("newsUpdated"),
+      sentimentUpdated: document.getElementById("sentimentUpdated"),
+      toggleTheme: document.getElementById("toggleTheme"),
+      toggleDensity: document.getElementById("toggleDensity"),
+      toggleGoogl: document.getElementById("toggleGoogl"),
+      toggleLeft: document.getElementById("toggleLeft"),
+      toggleCenter: document.getElementById("toggleCenter"),
+      toggleRight: document.getElementById("toggleRight"),
+      leftPanel: document.getElementById("leftPanel"),
+      centerPanel: document.getElementById("centerPanel"),
+      rightPanel: document.getElementById("rightPanel"),
+      newsFilter: document.getElementById("newsFilter")
+    };
+
+    function symbolsFromConfig() {
+      const base = [...CONFIG.watchlist];
+      if (CONFIG.includeGoogl && !base.includes("GOOGL")) {
+        const idx = base.indexOf("GOOG");
+        base.splice(idx >= 0 ? idx + 1 : base.length, 0, "GOOGL");
+      }
+      return base;
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return "-";
+      return new Date(ts).toLocaleTimeString();
+    }
+
+    function pct(v) {
+      return (v == null || Number.isNaN(v)) ? "-" : `${v.toFixed(2)}%`;
+    }
+
+    function num(v) {
+      return (v == null || Number.isNaN(v)) ? "Unavailable" : v.toFixed(2);
+    }
+
+    function badgeByPct(change) {
+      if (change == null) return { cls: "bNeutral", text: "Neutral" };
+      if (change >= 0.5) return { cls: "bBull", text: "Bullish" };
+      if (change <= -0.5) return { cls: "bBear", text: "Bearish" };
+      return { cls: "bNeutral", text: "Neutral" };
+    }
+
+    function heatColor(change) {
+      if (change == null || Number.isNaN(change)) return "var(--tileFlat)";
+      const abs = Math.min(6, Math.abs(change));
+      const a = 0.14 + (abs / 6) * 0.45;
+      if (abs < 0.2) return "var(--tileFlat)";
+      return change > 0
+        ? `rgba(35, 181, 130, ${a.toFixed(3)})`
+        : `rgba(229, 82, 114, ${a.toFixed(3)})`;
+    }
+
+    async function fetchJson(path) {
+      const base = CONFIG.apiBase.replace(/\/$/, "");
+      const url = `${base}${path}`;
+      const res = await fetch(url, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || data.status === "error") {
+        throw new Error(data.error || `Request failed: ${res.status}`);
+      }
+      return data;
+    }
+
+    async function loadQuotes() {
+      try {
+        const symbols = encodeURIComponent(state.symbols.join(","));
+        const data = await fetchJson(`/api/quotes?symbols=${symbols}`);
+        state.quotes = data.data || {};
+        state.quoteError = "";
+        state.lastUpdated.quotes = Date.now();
+      } catch (e) {
+        state.quoteError = e.message;
+      }
+      renderHeatmap();
+      renderStatus();
+    }
+
+    async function loadNews() {
+      try {
+        const [market, company] = await Promise.all([
+          fetchJson(`/api/news?scope=market`),
+          fetchJson(`/api/news?scope=company&symbol=${encodeURIComponent(state.selected)}`)
+        ]);
+        state.newsGlobal = market.data || [];
+        state.newsSymbol = company.data || [];
+        state.newsError = "";
+        state.lastUpdated.news = Date.now();
+      } catch (e) {
+        state.newsError = e.message;
+      }
+      renderNews();
+      renderStatus();
+    }
+
+    async function loadSentiment() {
+      try {
+        const res = await fetchJson(`/api/sentiment?symbol=${encodeURIComponent(state.selected)}`);
+        state.sentiment = res.data || null;
+        state.sentimentError = "";
+        state.lastUpdated.sentiment = Date.now();
+      } catch (e) {
+        state.sentiment = null;
+        state.sentimentError = e.message;
+      }
+      renderNews();
+      renderStatus();
+    }
+
+    async function loadCandles() {
+      const tf = state.timeframe;
+      const isETF = CONFIG.etfSymbols.has(state.selected);
+      if (isETF && tf !== "1d") {
+        state.chartError = "Intraday candles unavailable for ETFs on current providers. Use 1d.";
+        showChartMessage(state.chartError);
+        if (state.series) state.series.setData([]);
+        return;
+      }
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      const fromSec = nowSec - (CONFIG.candleLookbackDays[tf] * 86400);
+      const resolution = CONFIG.candleResolution[tf];
+
+      try {
+        const data = await fetchJson(`/api/candles?symbol=${encodeURIComponent(state.selected)}&resolution=${resolution}&from=${fromSec}&to=${nowSec}`);
+        const candles = (data.data || []).map(c => ({
+          time: Math.floor(c.t / 1000),
+          open: c.o,
+          high: c.h,
+          low: c.l,
+          close: c.c
+        }));
+        state.chartError = "";
+        showChartMessage("");
+        if (state.series) state.series.setData(candles);
+        state.lastUpdated.candles = Date.now();
+        el.candlesStatus.textContent = "Provider: API proxy";
+      } catch (e) {
+        state.chartError = e.message;
+        showChartMessage(state.chartError);
+      }
+      renderStatus();
+    }
+
+    function scoreHeadlineFallback(headline) {
+      const h = (headline || "").toLowerCase();
+      const bull = ["beats", "upgrade", "raises", "growth", "record", "surge", "wins"];
+      const bear = ["misses", "downgrade", "cuts", "lawsuit", "probe", "drops", "recall"];
+      let score = 0;
+      bull.forEach(w => { if (h.includes(w)) score += 1; });
+      bear.forEach(w => { if (h.includes(w)) score -= 1; });
+      if (score > 0) return "bullish";
+      if (score < 0) return "bearish";
+      return "neutral";
+    }
+
+    function applyNewsFilter(items) {
+      const f = state.newsFilter;
+      if (f === "All news") return items;
+      if (f === "High impact only") {
+        const vals = items.map(x => x.impactScore || 0).sort((a, b) => a - b);
+        const cut = vals.length ? vals[Math.floor(vals.length * 0.7)] : 0;
+        return items.filter(x => (x.impactScore || 0) >= cut);
+      }
+      if (f === "Bullish only") return items.filter(x => (x.sentiment || scoreHeadlineFallback(x.headline)) === "bullish");
+      if (f === "Bearish only") return items.filter(x => (x.sentiment || scoreHeadlineFallback(x.headline)) === "bearish");
+      if (f === "Neutral only") return items.filter(x => (x.sentiment || scoreHeadlineFallback(x.headline)) === "neutral");
+      return items;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderHeatmap() {
+      el.quotesStatus.textContent = state.quoteError ? `Unavailable: ${state.quoteError}` : "Refresh 60s";
+      const html = state.symbols.map(sym => {
+        const q = state.quotes[sym] || {};
+        const b = badgeByPct(q.percentChange);
+        return `
+          <button class="tile ${sym === state.selected ? "active" : ""}" data-sym="${sym}" style="background:${heatColor(q.percentChange)}">
+            <div class="row">
+              <span class="sym">${sym}</span>
+              <span class="badge ${b.cls}">${b.text}</span>
+            </div>
+            <div class="muted">Last: ${q.error ? "Unavailable" : num(q.last)}</div>
+            <div class="muted">Change: ${q.error ? "Unavailable" : pct(q.percentChange)}</div>
+            <div class="spark"><i></i></div>
+          </button>
+        `;
+      }).join("");
+      el.heatmap.innerHTML = html;
+
+      [...el.heatmap.querySelectorAll(".tile")].forEach(btn => {
+        btn.addEventListener("click", () => {
+          const sym = btn.getAttribute("data-sym");
+          if (!sym || sym === state.selected) return;
+          state.selected = sym;
+          renderHeatmap();
+          renderStatus();
+          setHeaderLines();
+          loadCandles();
+          loadNews();
+          loadSentiment();
+        });
+      });
+    }
+
+    function renderNews() {
+      const sentiment = state.sentiment;
+      const sentimentHtml = sentiment
+        ? `
+          <section class="sentimentBox">
+            <div class="row">
+              <strong style="font-size:12px;">Sentiment</strong>
+              <span class="badge ${sentiment.sentiment === "Bullish" ? "bBull" : sentiment.sentiment === "Bearish" ? "bBear" : "bNeutral"}">
+                ${escapeHtml(sentiment.sentiment)} (${Number(sentiment.confidence || 0).toFixed(0)}%)
+              </span>
+            </div>
+            <ul style="margin:8px 0 0 16px; padding:0; font-size:12px; color:var(--muted);">
+              ${(sentiment.explanation || []).map(x => `<li>${escapeHtml(x)}</li>`).join("")}
+            </ul>
+          </section>`
+        : `<section class="sentimentBox"><div class="muted">${escapeHtml(state.sentimentError || "Sentiment unavailable")}</div></section>`;
+
+      const globalItems = applyNewsFilter(state.newsGlobal).slice(0, 12);
+      const symbolItems = applyNewsFilter(state.newsSymbol).slice(0, 12);
+
+      const renderFeed = (title, items) => `
+        <section>
+          <h3 class="feedTitle">${escapeHtml(title)}</h3>
+          ${items.length ? items.map(item => `
+            <a class="newsItem" href="${escapeHtml(item.url || "#")}" target="_blank" rel="noopener noreferrer">
+              <div class="newsMeta">
+                <span>${escapeHtml(item.source || "source")}</span>
+                <span>${item.datetime ? new Date(item.datetime).toLocaleString() : "-"}</span>
+              </div>
+              <div class="newsH">${escapeHtml(item.headline || "No headline")}</div>
+              ${item.snippet ? `<div class="newsSnip">${escapeHtml(item.snippet)}</div>` : ""}
+              ${item.why ? `<div class="newsSnip" style="color:var(--accent)">${escapeHtml(item.why)}</div>` : ""}
+              <div class="chips">
+                <span class="chip">${escapeHtml(item.sentiment || scoreHeadlineFallback(item.headline))}</span>
+                <span class="chip">impact ${(item.impactScore ?? 0).toFixed(1)}</span>
+              </div>
+            </a>
+          `).join("") : `<div class="muted">No items</div>`}
+        </section>
+      `;
+
+      el.newsBody.innerHTML = `
+        ${sentimentHtml}
+        ${state.newsError ? `<div class="muted" style="color:var(--danger)">News unavailable: ${escapeHtml(state.newsError)}</div>` : ""}
+        ${renderFeed("Global feed", globalItems)}
+        ${renderFeed(`${state.selected} feed`, symbolItems)}
+      `;
+    }
+
+    function renderStatus() {
+      el.quotesUpdated.textContent = `Quotes: ${fmtTime(state.lastUpdated.quotes)}`;
+      el.candlesUpdated.textContent = `Candles: ${fmtTime(state.lastUpdated.candles)}`;
+      el.newsUpdated.textContent = `News: ${fmtTime(state.lastUpdated.news)}`;
+      el.sentimentUpdated.textContent = `Sentiment: ${fmtTime(state.lastUpdated.sentiment)}`;
+      el.selectedInfo.textContent = `Selected: ${state.selected} (${state.timeframe})`;
+    }
+
+    function setHeaderLines() {
+      el.chartSymbolLine.textContent = `Symbol: ${state.selected}`;
+      el.newsSymbolLine.textContent = `Symbol: ${state.selected}`;
+    }
+
+    function showChartMessage(msg) {
+      if (!msg) {
+        el.chartMsg.classList.add("hidden");
+        el.chartMsg.textContent = "";
+      } else {
+        el.chartMsg.classList.remove("hidden");
+        el.chartMsg.textContent = msg;
+      }
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle("light", !state.dark);
+    }
+
+    function applyDensity() {
+      document.body.classList.toggle("compact", state.density === "compact");
+      el.toggleDensity.textContent = `Density: ${state.density === "compact" ? "Compact" : "Comfortable"}`;
+    }
+
+    function applyPanels() {
+      el.leftPanel.classList.toggle("hidden", !state.show.left);
+      el.centerPanel.classList.toggle("hidden", !state.show.center);
+      el.rightPanel.classList.toggle("hidden", !state.show.right);
+    }
+
+    function initChart() {
+      const chartEl = document.getElementById("chart");
+      state.chart = LightweightCharts.createChart(chartEl, {
+        autoSize: true,
+        layout: { background: { color: "transparent" }, textColor: getComputedStyle(document.body).getPropertyValue("--muted").trim() || "#a8b4cf" },
+        rightPriceScale: { borderColor: "rgba(120,140,180,.35)" },
+        timeScale: { borderColor: "rgba(120,140,180,.35)", timeVisible: true, secondsVisible: false },
+        grid: { vertLines: { color: "rgba(120,140,180,.15)" }, horzLines: { color: "rgba(120,140,180,.15)" } }
+      });
+      state.series = state.chart.addSeries(LightweightCharts.CandlestickSeries, {
+        upColor: "#29c58b",
+        downColor: "#ea4f72",
+        wickUpColor: "#29c58b",
+        wickDownColor: "#ea4f72",
+        borderUpColor: "#29c58b",
+        borderDownColor: "#ea4f72"
+      });
+    }
+
+    function wireEvents() {
+      el.toggleTheme.addEventListener("click", () => {
+        state.dark = !state.dark;
+        applyTheme();
+      });
+
+      el.toggleDensity.addEventListener("click", () => {
+        state.density = state.density === "compact" ? "comfortable" : "compact";
+        applyDensity();
+      });
+
+      el.toggleGoogl.addEventListener("click", () => {
+        CONFIG.includeGoogl = !CONFIG.includeGoogl;
+        el.toggleGoogl.textContent = `GOOGL: ${CONFIG.includeGoogl ? "On" : "Off"}`;
+        state.symbols = symbolsFromConfig();
+        if (!state.symbols.includes(state.selected)) state.selected = state.symbols[0];
+        loadQuotes();
+        renderHeatmap();
+      });
+
+      el.toggleLeft.addEventListener("click", () => { state.show.left = !state.show.left; applyPanels(); });
+      el.toggleCenter.addEventListener("click", () => { state.show.center = !state.show.center; applyPanels(); });
+      el.toggleRight.addEventListener("click", () => { state.show.right = !state.show.right; applyPanels(); });
+
+      [...document.querySelectorAll(".tf")].forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tf = btn.getAttribute("data-tf");
+          if (!tf) return;
+          state.timeframe = tf;
+          loadCandles();
+          document.querySelectorAll(".tf").forEach(b => b.style.outline = "");
+          btn.style.outline = "1px solid var(--accent)";
+        });
+      });
+
+      el.newsFilter.addEventListener("change", () => {
+        state.newsFilter = el.newsFilter.value;
+        renderNews();
+      });
+    }
+
+    async function boot() {
+      const urlBase = new URLSearchParams(location.search).get("apiBase");
+      if (urlBase) CONFIG.apiBase = urlBase;
+
+      state.symbols = symbolsFromConfig();
+      state.selected = state.symbols[0];
+
+      applyTheme();
+      applyDensity();
+      applyPanels();
+      wireEvents();
+      initChart();
+      setHeaderLines();
+
+      await loadQuotes();
+      await Promise.all([loadCandles(), loadNews(), loadSentiment()]);
+
+      setInterval(loadQuotes, CONFIG.quotesRefreshMs);
+      setInterval(() => { loadNews(); loadSentiment(); }, CONFIG.newsRefreshMs);
+    }
+
+    boot();
+  </script>
+</body>
+</html>
